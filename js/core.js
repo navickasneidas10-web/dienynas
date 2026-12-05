@@ -178,6 +178,17 @@ function genKey(first,last,letter){const f=(fold(first)+"xxxx").slice(0,4),l=(fo
 function pwProblem(pw){if(pw.length<8)return"Slaptažodis turi būti bent 8 simbolių.";if(!/[A-Za-zĄČĘĖĮŠŲŪŽąčęėįšųūž]/.test(pw)||!/\d/.test(pw))return"Slaptažodyje turi būti ir raidžių, ir skaičių.";return null;}
 const loginEmail=l=>{l=String(l).trim().toLowerCase();return l.includes("@")?l:`${l}@${CONFIG.LOGIN_EMAIL_DOMAIN}`;};
 const parseV=v=>/^\d+$/.test(v)?+v:v;
+/* Kai mokinys mokosi kelioje to paties dalyko grupėje (pvz., du istorijos mokytojai), jo laikotarpio
+   įvertinimas yra bendras: galioja vėliausiai įrašytas, jį mato ir keisti gali visi tų grupių mokytojai.
+   Tuščia reikšmė ("") reiškia, kad įvertinimas ištrintas. */
+function pgSiblings(g,sid){return core.groups.filter(x=>x.subjectId===g.subjectId&&x.students.includes(sid));}
+function setPgLocal(g,sid,per,val){const at=new Date().toISOString();pgSiblings(g,sid).forEach(x=>{const D=G(x.id);D.pgAt??={};D.pgSrc??={};
+  if(val===""||val==null){if(D.pg[sid])delete D.pg[sid][per];}else(D.pg[sid]??={})[per]=val;(D.pgAt[sid]??={})[per]=at;(D.pgSrc[sid]??={})[per]=g.id;});}
+function syncPgSiblings(){const by={};core.groups.forEach(g=>g.students.forEach(sid=>{(by[g.subjectId+"|"+sid]??=[]).push(g);}));
+  Object.entries(by).forEach(([k,gs])=>{const sid=k.split("|")[1];const best={};
+    gs.forEach(g=>{const D=G(g.id);const p=D.pg[sid]||{};const at=(D.pgAt||{})[sid]||{};const src=(D.pgSrc||{})[sid]||{};
+      Object.keys(p).forEach(per=>{const t=at[per]||"";if(!best[per]||t>best[per].t)best[per]={v:p[per],t,src:src[per]||g.id};});});
+    gs.forEach(g=>{const D=G(g.id);D.pgAt??={};D.pgSrc??={};Object.entries(best).forEach(([per,b])=>{if(b.v===""){if(D.pg[sid])delete D.pg[sid][per];}else(D.pg[sid]??={})[per]=b.v;(D.pgAt[sid]??={})[per]=b.t;(D.pgSrc[sid]??={})[per]=b.src;});});});}
 
 const TRASH_SVG=`<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M6 1.5h4l.5 1H14v1.5H2V2.5h3.5zM3.2 5h9.6l-.7 9.1c-.05.5-.47.9-.98.9H4.88c-.51 0-.93-.4-.98-.9zm2.6 1.6v6.6h1.1V6.6zm3.3 0v6.6h1.1V6.6z"/></svg>`;
 

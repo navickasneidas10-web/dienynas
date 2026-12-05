@@ -82,15 +82,18 @@ VIEWS.s_periods=()=>{const n=needChild();if(n)return n;return periodsReport(view
 /* Asmeninė mokymosi ataskaita: tą patį mato mokinys, tėvai, klasės vadovas ir direktorius */
 function periodsReport(sid,head){const sys=sysOfStudent(sid);const ps=periodsSys(sys);
   const pOpts=[...ps.map(p=>[p.id,p.name]),["Y","Metinis"]];ensureIn("stPer",pOpts,curPeriod(sys));const pid=ui.stPer;
-  const gs=studentGroups(sid).filter(g=>!isNF(g)).sort((a,b)=>lsort(subjName(a.subjectId),subjName(b.subjectId)));
+  /* Kelios to paties dalyko grupės rodomos vienoje eilutėje: visi mokytojai, visi pažymiai, bendras įvertinimas */
+  const gsAll=studentGroups(sid).filter(g=>!isNF(g));const gs=[...new Map(gsAll.map(g=>[g.subjectId,g])).values()].sort((a,b)=>lsort(subjName(a.subjectId),subjName(b.subjectId)));
+  const sibs=g=>gsAll.filter(x=>x.subjectId===g.subjectId);const tNames=g=>[...new Set(sibs(g).map(x=>uNameFL(x.teacherId)))].map(esc).join("<br>");
+  const sGr=(g,per)=>sibs(g).flatMap(x=>sGrades(x.id,sid,per)).sort((a,b)=>lsort(a.d,b.d));
   const tabs=`<div class="tabs">${pOpts.map(([k,nm])=>`<button aria-selected="${pid===k}" data-act="stPer" data-v="${k}">${nm}</button>`).join("")}</div>`;
   if(pid==="Y"){const rows=gs.map(g=>{const pg=G(g.id).pg[sid]||{};return `<tr><td><b>${esc(subjName(g.subjectId))}</b></td>${ps.map(p=>`<td class="num">${vchip(pg[p.id])}</td>`).join("")}<td class="num"><b>${vchip(pg.Y)}</b></td></tr>`;}).join("");
     return `${head}${tabs}<div class="sheet scroll"><table><thead><tr><th>Dalykas</th>${ps.map(p=>`<th class="num">${p.name}</th>`).join("")}<th class="num">Metinis</th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="muted">Mokinys nepriskirtas grupėms.</td></tr>'}</tbody></table></div>
     <p class="small muted">Metinis įvertinimas — laikotarpių įvertinimų vidurkis, suapvalintas matematiškai.</p>`;}
   const p=core.settings.periods[pid];
-  const rows=gs.map(g=>{const grs=sGrades(g.id,sid,pid);const isk=(g.evalSys||"10")==="isk"||sysOf(g)==="pr";const pg=G(g.id).pg[sid]||{};const x=(g.extra||{})[pid]&&pg["X"+pid]!=null?`<div class="small muted">${esc(g.extra[pid])}: ${VLABEL[pg["X"+pid]]??pg["X"+pid]}</div>`:"";
+  const rows=gs.map(g=>{const grs=sGr(g,pid);const isk=(g.evalSys||"10")==="isk"||sysOf(g)==="pr";const pg=G(g.id).pg[sid]||{};const x=(g.extra||{})[pid]&&pg["X"+pid]!=null?`<div class="small muted">${esc(g.extra[pid])}: ${VLABEL[pg["X"+pid]]??pg["X"+pid]}</div>`:"";
     const gl=grs.map(y=>`<span class="dg" title="${esc(kDate(y.d))} · ${esc(TYPE_NAME[y.t]||"")}${y.c?" · "+esc(y.c):""}">${chip(y,false)}<small>${y.d.slice(5,10)}</small></span>`).join("");
-    return `<tr><td><b>${esc(subjName(g.subjectId))}</b><div class="small muted">${esc(uNameFL(g.teacherId))}${progTag(g,sid)}</div><div class="dgrades only-m pr-m">${gl}</div>${x?`<div class="only-m">${x}</div>`:""}</td><td class="only-d"><div class="dgrades">${grs.map(y=>`<span class="dg" title="${esc(kDate(y.d))} · ${esc(TYPE_NAME[y.t]||"")}${y.c?" · "+esc(y.c):""}">${chip(y,false)}<small>${y.d.slice(5,10)}</small></span>`).join("")||'<span class="muted small">—</span>'}</div>${x}</td>
+    return `<tr><td><b>${esc(subjName(g.subjectId))}</b><div class="small muted">${tNames(g)}${progTag(g,sid)}</div><div class="dgrades only-m pr-m">${gl}</div>${x?`<div class="only-m">${x}</div>`:""}</td><td class="only-d"><div class="dgrades">${grs.map(y=>`<span class="dg" title="${esc(kDate(y.d))} · ${esc(TYPE_NAME[y.t]||"")}${y.c?" · "+esc(y.c):""}">${chip(y,false)}<small>${y.d.slice(5,10)}</small></span>`).join("")||'<span class="muted small">—</span>'}</div>${x}</td>
       <td class="num">${isk?"":`<b>${fmtAvg(avgOf(grs))}</b>`}</td><td class="num"><b class="big">${vchip(pg[pid])}</b></td></tr>`;}).join("");
   return `${head}${tabs}<p class="lead"><span class="only-m"><b>${PNAME[pid]}</b></span><span class="only-d">${PNAME[pid]}: ${p.from} – ${p.to}. Rodomi tik šio laikotarpio pažymiai ir išvesti įvertinimai.</span></p>
   <div class="sheet scroll"><table class="pr-t"><thead><tr><th>Dalykas</th><th class="only-d">Pažymiai</th><th class="num">Vidurkis</th><th class="num"><span class="only-d">Išvestas įvertinimas</span><span class="only-m">Pagr.</span></th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="muted">Mokinys nepriskirtas grupėms.</td></tr>'}</tbody></table></div>

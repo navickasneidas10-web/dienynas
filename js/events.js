@@ -118,9 +118,9 @@ document.addEventListener("click",async e=>{
   case"delLesson":{if(!confirm("Ištrinti šią pamoką?"))return;const d=G(el.dataset.g);d.lessons=d.lessons.filter(x=>x.d!==v);ui.lesson=null;lessonDirty=false;render();await DB.del("lessons",{group_id:el.dataset.g,date:kDate(v),slot:kSlot(v)});break;}
   case"addLesson":{const dt=$("#newLesson").value;const g=grp(ui.gid);if(!dt||!inPeriod(dt,ui.pid)){toast("Data nepatenka į pasirinktą laikotarpį");return;}if(!canEditDate(g,dt)){toast("Šios dienos pamokų pildyti negalite");return;}
     const d=G(g.id);ui.lesson=dt;if(!d.lessons.find(l=>l.d===dt)){ensureLesson(d,dt,g.id);render();await DB.lesson(g.id,d.lessons.find(l=>l.d===dt));}else render();break;}
-  case"setPg":{const g=grp(ui.gid);const d=G(g.id);const val=parseV(v);(d.pg[el.dataset.s]??={})[el.dataset.k]=val;render();await DB.pg(g.id,el.dataset.s,el.dataset.k,val);break;}
-  case"delPg":{const g=grp(ui.gid);const d=G(g.id);if(d.pg[el.dataset.s])delete d.pg[el.dataset.s][el.dataset.k];render();await DB.delPg(g.id,el.dataset.s,el.dataset.k);break;}
-  case"autoPg":{const g=grp(ui.gid);const d=G(g.id);const rows=[];g.students.forEach(sid=>{const s=v==="Y"?annual(g,sid).sug:suggest(g,sid,v);if(s!=null){(d.pg[sid]??={})[v]=s;rows.push({group_id:g.id,student_id:sid,period:v,value:String(s),updated_at:new Date().toISOString()});}});
+  case"setPg":{const g=grp(ui.gid);const val=parseV(v);const sid=el.dataset.s,k=el.dataset.k;setPgLocal(g,sid,k,val);render();queueWrite("pg:"+g.id+"|"+sid+"|"+k,()=>DB.pg(g.id,sid,k,val));break;}
+  case"delPg":{const g=grp(ui.gid);const sid=el.dataset.s,k=el.dataset.k;setPgLocal(g,sid,k,"");render();queueWrite("pg:"+g.id+"|"+sid+"|"+k,()=>DB.pg(g.id,sid,k,""));break;}
+  case"autoPg":{const g=grp(ui.gid);const d=G(g.id);const rows=[];g.students.forEach(sid=>{const src=((d.pgSrc||{})[sid]||{})[v];if(src&&src!==g.id&&(d.pg[sid]||{})[v]!=null)return;const s=v==="Y"?annual(g,sid).sug:suggest(g,sid,v);if(s!=null){setPgLocal(g,sid,v,s);rows.push({group_id:g.id,student_id:sid,period:v,value:String(s),updated_at:new Date().toISOString()});}});
     render();if(rows.length&&await DB.up("period_grades",rows,"group_id,student_id,period"))toast(`Įvesta vertinimų: ${rows.length}`);break;}
   case"groupDlg":groupDlg(v);break;
   case"selCls":$$(`input[name=gs][data-cls="${v}"]`).forEach(c=>c.checked=true);break;

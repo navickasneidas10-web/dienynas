@@ -66,12 +66,12 @@ async function loadAll(guard) {
   (D.contacts || []).forEach(x => { c.contacts[x.person_id] = { phone: x.phone || "", note: x.note || "" }; });
   c.events = (D.events || []).map(x => ({ id: x.id, title: x.title, descr: x.descr || "", from: x.date_from, to: x.date_to, classId: x.class_id || "", by: x.created_by }));
   const g = {};
-  const GG = id => (g[id] ??= { lessons: [], grades: [], att: [], pg: {}, notes: [] });
+  const GG = id => (g[id] ??= { lessons: [], grades: [], att: [], pg: {}, pgAt: {}, pgSrc: {}, notes: [] });
   D.lessons.forEach(x => GG(x.group_id).lessons.push({ id: x.id, d: lkey(x.date, x.slot), no: x.no, t: x.type, topic: x.topic, cw: x.classwork || "", hw: x.hw, hwDue: x.hw_due || "", hwAt: x.hw_at || "" }));
   D.grades.forEach(x => GG(x.group_id).grades.push({ id: x.id, s: x.student_id, d: lkey(x.date, x.slot), t: x.type, v: parseV(x.value), c: x.comment, by: x.created_by, at: x.created_at }));
   D.attendance.forEach(x => GG(x.group_id).att.push({ id: x.id, s: x.student_id, d: lkey(x.date, x.slot), m: x.mark, j: x.just, at: x.created_at || "" }));
   D.notes.forEach(x => GG(x.group_id).notes.push({ id: x.id, s: x.student_id, d: lkey(x.date, x.slot), kind: x.kind, text: x.text, by: x.created_by, at: x.created_at || "" }));
-  D.period_grades.forEach(x => { const pg = GG(x.group_id).pg; (pg[x.student_id] ??= {})[x.period] = parseV(x.value); });
+  D.period_grades.forEach(x => { const G_ = GG(x.group_id); (G_.pg[x.student_id] ??= {})[x.period] = parseV(x.value); (G_.pgAt[x.student_id] ??= {})[x.period] = x.updated_at || ""; (G_.pgSrc[x.student_id] ??= {})[x.period] = x.group_id; });
 
   const hours = {};
   D.social_hours.forEach(h => { (hours[h.social_id] ??= {})[h.student_id] = Number(h.hours); });
@@ -84,6 +84,7 @@ async function loadAll(guard) {
     deleted: Object.fromEntries((rec[m.id] || []).filter(r => r.deleted_at).map(r => [r.recipient_id, true])) })) };
 
   core = c; users = u; gd = g; social = soc; msgs = ms; _hol = null;
+  syncPgSiblings();
   const mine = Object.values(u).find(p => authUser && p.userId === authUser.id);
   session = mine ? mine.id : null;
 }
